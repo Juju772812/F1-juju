@@ -1,0 +1,171 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>F1 JUJU</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #10131b;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h1 { color: #ff3030; }
+canvas {
+  width: 95%;
+  max-width: 500px;
+  background: #287c38;
+  border: 3px solid white;
+  border-radius: 12px;
+}
+.controls {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 15px;
+}
+button {
+  background: #ed3030;
+  color: white;
+  border: 0;
+  border-radius: 12px;
+  padding: 18px 25px;
+  font-size: 20px;
+  font-weight: bold;
+  touch-action: none;
+}
+</style>
+</head>
+<body>
+
+<h1>🏎️ F1 JUJU 🏁</h1>
+<p>Bienvenue dans ton jeu de course !</p>
+<p>Joueur : JUJU</p>
+
+<canvas id="game" width="400" height="600"></canvas>
+
+<div class="controls">
+  <button id="left">⬅️</button>
+  <button id="gas">ACCÉLÉRER</button>
+  <button id="right">➡️</button>
+</div>
+
+<p id="score">Distance : 0 m</p>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let car = { x: 180, y: 475, w: 40, h: 75 };
+let obstacles = [];
+let score = 0;
+let speed = 3;
+let left = false, right = false, gas = false;
+let running = true;
+
+function control(id, setter) {
+  const b = document.getElementById(id);
+  b.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    setter(true);
+  });
+  b.addEventListener("pointerup", () => setter(false));
+  b.addEventListener("pointerleave", () => setter(false));
+  b.addEventListener("pointercancel", () => setter(false));
+}
+
+control("left", v => left = v);
+control("right", v => right = v);
+control("gas", v => gas = v);
+
+function drawCar(x, y, color) {
+  ctx.fillStyle = color;
+  ctx.fillRect(x + 5, y + 10, 30, 55);
+  ctx.fillRect(x, y + 22, 40, 20);
+  ctx.fillStyle = "#111";
+  ctx.fillRect(x - 3, y + 18, 7, 18);
+  ctx.fillRect(x + 36, y + 18, 7, 18);
+  ctx.fillRect(x - 3, y + 48, 7, 18);
+  ctx.fillRect(x + 36, y + 48, 7, 18);
+  ctx.fillStyle = "#8eeaff";
+  ctx.fillRect(x + 9, y + 19, 22, 12);
+  ctx.fillStyle = "white";
+  ctx.fillRect(x + 10, y + 48, 20, 5);
+}
+
+function draw() {
+  ctx.clearRect(0, 0, 400, 600);
+
+  ctx.fillStyle = "#287c38";
+  ctx.fillRect(0, 0, 400, 600);
+
+  ctx.fillStyle = "#444";
+  ctx.fillRect(55, 0, 290, 600);
+
+  ctx.fillStyle = "white";
+  for (let y = -40; y < 600; y += 100) {
+    ctx.fillRect(197, y + (score % 100), 6, 50);
+  }
+
+  ctx.fillStyle = "#ff3030";
+  ctx.fillRect(55, 0, 8, 600);
+  ctx.fillRect(337, 0, 8, 600);
+
+  if (running) {
+    if (left) car.x -= 4;
+    if (right) car.x += 4;
+    if (gas) speed = Math.min(speed + 0.05, 8);
+    else speed = Math.max(speed - 0.02, 3);
+
+    car.x = Math.max(65, Math.min(295, car.x));
+
+    if (Math.random() < 0.025) {
+      obstacles.push({
+        x: 75 + Math.random() * 230,
+        y: -80
+      });
+    }
+
+    obstacles.forEach(o => {
+      o.y += speed;
+
+      drawCar(o.x, o.y, "#287bff");
+
+      if (
+        car.x < o.x + 40 &&
+        car.x + 40 > o.x &&
+        car.y < o.y + 75 &&
+        car.y + 75 > o.y
+      ) {
+        running = false;
+      }
+    });
+
+    obstacles = obstacles.filter(o => o.y < 650);
+    score += speed / 10;
+  }
+
+  drawCar(car.x, car.y, "#ff3030");
+
+  document.getElementById("score").textContent =
+    "Distance : " + Math.floor(score) + " m";
+
+  if (!running) {
+    ctx.fillStyle = "white";
+    ctx.font = "bold 30px Arial";
+    ctx.fillText("COURSE TERMINÉE !", 45, 290);
+    ctx.font = "18px Arial";
+    ctx.fillText("Recharge la page pour rejouer", 65, 330);
+  }
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
