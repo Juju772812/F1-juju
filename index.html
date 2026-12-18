@@ -1,171 +1,139 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>F1 JUJU</title>
 <style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  background: #10131b;
-  color: white;
-  font-family: Arial, sans-serif;
-  text-align: center;
-}
-h1 { color: #ff3030; }
-canvas {
-  width: 95%;
-  max-width: 500px;
-  background: #287c38;
-  border: 3px solid white;
-  border-radius: 12px;
-}
-.controls {
-  display: flex;
-  justify-content: center;
-  gap: 12px;
-  margin: 15px;
-}
-button {
-  background: #ed3030;
-  color: white;
-  border: 0;
-  border-radius: 12px;
-  padding: 18px 25px;
-  font-size: 20px;
-  font-weight: bold;
-  touch-action: none;
-}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07101b;color:#fff;font-family:Arial,sans-serif;touch-action:none}
+#game{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none}
+.top{display:flex;justify-content:space-between;align-items:flex-start;padding:14px;gap:10px}
+.logo{font-size:clamp(20px,4vw,32px);font-weight:900;color:#ff343d;text-shadow:0 2px 8px #000}
+.stats{background:#07101bd9;border:1px solid #ffffff35;border-radius:12px;padding:9px 13px;text-align:right;font-weight:bold}
+.stats small{display:block;color:#aab8ca;font-size:11px;margin-bottom:3px}
+#message{position:absolute;top:24%;left:50%;transform:translateX(-50%);width:min(90%,420px);text-align:center;background:#07101be8;border:1px solid #ffffff40;border-radius:18px;padding:18px;pointer-events:auto}
+#message h1{margin:0 0 8px;color:#ff424b;font-size:clamp(27px,6vw,42px)}
+#message p{color:#d5deeb;line-height:1.45;margin:8px 0 15px}
+button{border:0;border-radius:12px;background:#ed303b;color:#fff;font-weight:900;font-size:17px;padding:13px 20px;touch-action:none}
+#controls{position:absolute;bottom:max(18px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+.pad{display:flex;gap:10px;pointer-events:auto}
+.ctrl{width:64px;height:58px;background:#111c2cdd;border:1px solid #ffffff55;font-size:25px;padding:0}
+#gas{width:112px;height:64px;background:#e52d38;font-size:15px}
+#brake{width:78px;height:54px;background:#34445a;font-size:13px}
+#hint{position:absolute;bottom:94px;left:0;right:0;text-align:center;color:#ffffffb8;font-size:12px;text-shadow:0 2px 4px #000}
+@media(min-width:800px){#controls{padding:0 8vw}.ctrl{width:76px;height:66px}}
 </style>
 </head>
 <body>
-
-<h1>🏎️ F1 JUJU 🏁</h1>
-<p>Bienvenue dans ton jeu de course !</p>
-<p>Joueur : JUJU</p>
-
-<canvas id="game" width="400" height="600"></canvas>
-
-<div class="controls">
-  <button id="left">⬅️</button>
-  <button id="gas">ACCÉLÉRER</button>
-  <button id="right">➡️</button>
+<canvas id="game"></canvas>
+<div id="hud">
+ <div class="top">
+  <div class="logo">🏁 F1 JUJU</div>
+  <div class="stats"><small>VITESSE</small><span id="speed">0</span> km/h<br><small style="margin-top:5px">TOUR</small><span id="lap">1 / 3</span></div>
+ </div>
+ <div id="message">
+  <h1>F1 JUJU</h1>
+  <p>Prends le volant ! Pilote ta monoplace rouge, dépasse les autres voitures et termine les 3 tours.</p>
+  <button id="start">DÉMARRER LA COURSE</button>
+ </div>
+ <div id="hint">Maintiens les boutons pour accélérer, freiner et tourner.</div>
+ <div id="controls">
+  <div class="pad"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+  <div class="pad"><button id="brake">FREIN</button><button id="gas">ACCÉLÉRER</button></div>
+ </div>
 </div>
-
-<p id="score">Distance : 0 m</p>
-
-<script>
-const canvas = document.getElementById("game");
-const ctx = canvas.getContext("2d");
-
-let car = { x: 180, y: 475, w: 40, h: 75 };
-let obstacles = [];
-let score = 0;
-let speed = 3;
-let left = false, right = false, gas = false;
-let running = true;
-
-function control(id, setter) {
-  const b = document.getElementById(id);
-  b.addEventListener("pointerdown", e => {
-    e.preventDefault();
-    setter(true);
-  });
-  b.addEventListener("pointerup", () => setter(false));
-  b.addEventListener("pointerleave", () => setter(false));
-  b.addEventListener("pointercancel", () => setter(false));
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.querySelector('#game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x87b9df);
+scene.fog=new THREE.Fog(0x87b9df,90,230);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,500);
+scene.add(new THREE.HemisphereLight(0xffffff,0x40552d,2));
+const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(-35,65,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);scene.add(sun);
+const grass=new THREE.Mesh(new THREE.PlaneGeometry(260,220),new THREE.MeshStandardMaterial({color:0x327b42,roughness:1}));grass.rotation.x=-Math.PI/2;grass.position.y=-.12;grass.receiveShadow=true;scene.add(grass);
+// Circuit ovale
+const rx=58,rz=37,roadWidth=13;
+const outer=new THREE.Shape();outer.absellipse(0,0,rx+roadWidth/2,rz+roadWidth/2,0,Math.PI*2,false,0);
+const inner=new THREE.Path();inner.absellipse(0,0,rx-roadWidth/2,rz-roadWidth/2,0,Math.PI*2,true,0);outer.holes.push(inner);
+const road=new THREE.Mesh(new THREE.ShapeGeometry(outer,100),new THREE.MeshStandardMaterial({color:0x343a43,roughness:.92}));road.rotation.x=-Math.PI/2;road.position.y=.02;road.receiveShadow=true;scene.add(road);
+function makeLine(radiusX,radiusZ,color,y=.07){
+ const pts=[];for(let i=0;i<240;i++){const a=i/240*Math.PI*2;pts.push(new THREE.Vector3(Math.cos(a)*radiusX,y,Math.sin(a)*radiusZ))}
+ const line=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color}));scene.add(line);
 }
-
-control("left", v => left = v);
-control("right", v => right = v);
-control("gas", v => gas = v);
-
-function drawCar(x, y, color) {
-  ctx.fillStyle = color;
-  ctx.fillRect(x + 5, y + 10, 30, 55);
-  ctx.fillRect(x, y + 22, 40, 20);
-  ctx.fillStyle = "#111";
-  ctx.fillRect(x - 3, y + 18, 7, 18);
-  ctx.fillRect(x + 36, y + 18, 7, 18);
-  ctx.fillRect(x - 3, y + 48, 7, 18);
-  ctx.fillRect(x + 36, y + 48, 7, 18);
-  ctx.fillStyle = "#8eeaff";
-  ctx.fillRect(x + 9, y + 19, 22, 12);
-  ctx.fillStyle = "white";
-  ctx.fillRect(x + 10, y + 48, 20, 5);
+makeLine(rx+roadWidth/2,rz+roadWidth/2,0xffffff);makeLine(rx-roadWidth/2,rz-roadWidth/2,0xffffff);
+makeLine(rx,rz,0xffffff,.075);
+// Ligne de départ
+const startLine=new THREE.Mesh(new THREE.BoxGeometry(.8,.08,roadWidth),new THREE.MeshStandardMaterial({color:0xffffff}));startLine.position.set(rx,.12,0);scene.add(startLine);
+for(let i=0;i<12;i++){
+ const a=i/12*Math.PI*2;
+ const tree=new THREE.Group();const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.35,.5,3,7),new THREE.MeshStandardMaterial({color:0x68452b}));trunk.position.y=1.5;tree.add(trunk);
+ const crown=new THREE.Mesh(new THREE.ConeGeometry(2.2,5,8),new THREE.MeshStandardMaterial({color:0x185b35}));crown.position.y=5;tree.add(crown);
+ tree.position.set(Math.cos(a)*(rx+18),0,Math.sin(a)*(rz+18));scene.add(tree);
 }
-
-function draw() {
-  ctx.clearRect(0, 0, 400, 600);
-
-  ctx.fillStyle = "#287c38";
-  ctx.fillRect(0, 0, 400, 600);
-
-  ctx.fillStyle = "#444";
-  ctx.fillRect(55, 0, 290, 600);
-
-  ctx.fillStyle = "white";
-  for (let y = -40; y < 600; y += 100) {
-    ctx.fillRect(197, y + (score % 100), 6, 50);
-  }
-
-  ctx.fillStyle = "#ff3030";
-  ctx.fillRect(55, 0, 8, 600);
-  ctx.fillRect(337, 0, 8, 600);
-
-  if (running) {
-    if (left) car.x -= 4;
-    if (right) car.x += 4;
-    if (gas) speed = Math.min(speed + 0.05, 8);
-    else speed = Math.max(speed - 0.02, 3);
-
-    car.x = Math.max(65, Math.min(295, car.x));
-
-    if (Math.random() < 0.025) {
-      obstacles.push({
-        x: 75 + Math.random() * 230,
-        y: -80
-      });
-    }
-
-    obstacles.forEach(o => {
-      o.y += speed;
-
-      drawCar(o.x, o.y, "#287bff");
-
-      if (
-        car.x < o.x + 40 &&
-        car.x + 40 > o.x &&
-        car.y < o.y + 75 &&
-        car.y + 75 > o.y
-      ) {
-        running = false;
-      }
-    });
-
-    obstacles = obstacles.filter(o => o.y < 650);
-    score += speed / 10;
-  }
-
-  drawCar(car.x, car.y, "#ff3030");
-
-  document.getElementById("score").textContent =
-    "Distance : " + Math.floor(score) + " m";
-
-  if (!running) {
-    ctx.fillStyle = "white";
-    ctx.font = "bold 30px Arial";
-    ctx.fillText("COURSE TERMINÉE !", 45, 290);
-    ctx.font = "18px Arial";
-    ctx.fillText("Recharge la page pour rejouer", 65, 330);
-  }
-
-  requestAnimationFrame(draw);
+function makeCar(color,number){
+ const g=new THREE.Group();
+ const paint=new THREE.MeshStandardMaterial({color,metalness:.28,roughness:.35});
+ const dark=new THREE.MeshStandardMaterial({color:0x10141b,roughness:.8});
+ const glass=new THREE.MeshStandardMaterial({color:0x182b40,metalness:.5,roughness:.2});
+ function box(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;g.add(m);return m}
+ box(2.1,.42,4.2,paint,0,.72,0);
+ box(1.35,.35,1.8,paint,0,.95,-.15);
+ box(.95,.55,1.05,glass,0,1.2,-.25);
+ box(2.7,.16,.5,paint,0,.68,-2.15);
+ box(2.5,.18,.42,dark,0,.55,2.1);
+ for(const x of [-1.15,1.15])for(const z of [-1.35,1.35]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.34,16),dark);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.5,z);wheel.castShadow=true;g.add(wheel);
+ }
+ // pilote et casque
+ const body=new THREE.Mesh(new THREE.SphereGeometry(.48,16,12),dark);body.scale.set(.8,1.2,.8);body.position.set(0,1.45,-.25);g.add(body);
+ const helmet=new THREE.Mesh(new THREE.SphereGeometry(.34,18,14),new THREE.MeshStandardMaterial({color:number===1?0xffd23f:0xffffff,metalness:.2,roughness:.3}));helmet.position.set(0,1.88,-.25);g.add(helmet);
+ const visor=new THREE.Mesh(new THREE.BoxGeometry(.5,.12,.12),glass);visor.position.set(0,1.9,.04);g.add(visor);
+ const label=new THREE.Mesh(new THREE.BoxGeometry(.65,.12,.08),new THREE.MeshStandardMaterial({color:0xffffff}));label.position.set(0,1.01,-2.42);g.add(label);
+ return g;
 }
-
-draw();
+const player=makeCar(0xe32636,1);scene.add(player);
+const rivals=[makeCar(0x176bd1,2),makeCar(0xffc928,3),makeCar(0xeeeeee,4)];rivals.forEach(c=>scene.add(c));
+let angle=0,offset=0,speed=0,started=false,finished=false,lap=1,lastAngle=0,progress=0;
+const input={left:false,right:false,gas:false,brake:false};
+function bind(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.preventDefault();input[key]=true;el.setPointerCapture?.(e.pointerId)});for(const ev of ['pointerup','pointercancel','lostpointercapture'])el.addEventListener(ev,()=>input[key]=false)}
+bind('left','left');bind('right','right');bind('gas','gas');bind('brake','brake');
+document.getElementById('start').addEventListener('click',()=>{started=true;document.getElementById('message').style.display='none'});
+function positionOnTrack(a,lane=0){return new THREE.Vector3(Math.cos(a)*(rx+lane),0,Math.sin(a)*(rz+lane))}
+function orientCar(car,a,lane){const p=positionOnTrack(a,lane);car.position.set(p.x,0,p.z);car.rotation.y=-a+Math.PI/2}
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ if(started&&!finished){
+  if(input.gas)speed=Math.min(speed+dt*23,62);else speed=Math.max(speed-dt*9,13);
+  if(input.brake)speed=Math.max(speed-dt*48,0);
+  const steer=(input.left?1:0)-(input.right?1:0);
+  offset=THREE.MathUtils.clamp(offset+steer*dt*(speed*.075),-4.5,4.5);
+  angle+=dt*(.12+speed*.0018);
+  const p=positionOnTrack(angle,offset);player.position.set(p.x,.02,p.z);player.rotation.y=-angle+Math.PI/2;
+  const total=angle/(Math.PI*2);lap=Math.min(3,Math.floor(total)+1);
+  document.getElementById('lap').textContent=lap+' / 3';
+  if(total>=3){finished=true;document.getElementById('message').style.display='block';document.querySelector('#message h1').textContent='VICTOIRE !';document.querySelector('#message p').textContent='Bravo JUJU ! Tu as terminé les 3 tours.';document.getElementById('start').textContent='REJOUER';document.getElementById('start').onclick=()=>location.reload()}
+ }
+ rivals.forEach((car,i)=>{const a=angle+(i+1)*1.15+Math.sin(performance.now()*.0005+i)*.12;orientCar(car,a,(i%2?2.2:-2.2))});
+ // caméra derrière et légèrement au-dessus du pilote
+ const forward=new THREE.Vector3(Math.sin(angle),0,-Math.cos(angle));
+ const desired=player.position.clone().addScaledVector(forward,-11).add(new THREE.Vector3(0,6,0));
+ camera.position.lerp(desired,.09);camera.lookAt(player.position.clone().add(new THREE.Vector3(0,1.1,0)));
+ document.getElementById('speed').textContent=Math.round(speed*4.2);
+ renderer.render(scene,camera);
+}
+const clock=new THREE.Clock();
+orientCar(player,0,0);camera.position.set(rx-10,7,10);camera.lookAt(player.position);
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
 </script>
 </body>
 </html>
